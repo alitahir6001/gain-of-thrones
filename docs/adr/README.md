@@ -25,3 +25,4 @@ ADRs 0001-0015 were backfilled on 2026-11-08 from the repository. Each one is da
 - [0019 - Allow A/B picks after Reveal and undo, in an append-only log that marks each pick blind or not - accepted - 2026-11-22](0019-picks-after-reveal-and-undo-marked-blind-or-not.md)
 - [0020 - A track's own blind A/B pick overrides the album shift for that track - accepted - 2026-11-12](0020-a-tracks-own-blind-pick-overrides-the-album-shift.md)
 - [0021 - Export in five formats, picked by the person - accepted - 2026-11-10](0021-five-export-formats-picked-by-the-person.md)
+- [0022 - Bisect the lossy export gain back up toward the -2 dBTP ceiling - accepted - 2026-11-12](0022-bisect-the-lossy-gain-back-up-toward-the-ceiling.md)
