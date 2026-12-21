@@ -345,7 +345,8 @@ const fmt = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + "
 const level = k => Math.pow(10, SLOTS[k].gain_db / 20);
 function setPill(text, err) { $("pill").textContent = text; $("pill").className = "pill" + (err ? " err" : ""); }
 async function post(path, body) {
-  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, song: STATE.index }) });
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, song: STATE.index }) })
+    .catch(() => { throw new Error("the A/B server isn't running, so nothing changed in the log. Start got abtest again."); });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || `${r.status}`);
   return j;
