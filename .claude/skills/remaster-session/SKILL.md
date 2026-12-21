@@ -24,7 +24,7 @@ Run `ffmpeg -version`, `uv --version`, then `uv sync` and `uv run got --help`. I
 
 ## 2. Measure the rips and explain them
 
-Ask where the album is; don't search their disk. Then run `uv run got analyze "<album folder>"/*.flac` (any audio format works; quote the folder).
+Ask where the album is; don't search their disk. If it's a zip, list it first (`unzip -l`), then unpack it into a new folder beside the zip (`unzip -n`, which never overwrites). Then run `uv run got analyze "<album folder>"/*.flac` (any audio format works; quote the folder).
 
 Tell them in plain words what it shows, for example:
 
@@ -33,6 +33,8 @@ Tell them in plain words what it shows, for example:
 - **Punch (PLR, DR):** peak headroom above the average. DR8 or lower means heavily limited; DR12 and up is roomy.
 - **Clipping (flat-top runs):** clipping printed into the CD. It can't be undone here, only not made worse.
 - **Balance (bands):** use it to compare renders against the original, not as a score.
+
+**Which pressing is it?** Before any split, look the album up on the DR Database (`https://dr.loudness-war.info/album/list?album=<album+name>`) and compare each entry's per-track DR with what `analyze` printed (`got`'s DR rounds differently, so allow ±1 on a track). Tags don't settle it: a 2009-reissue rip of *Divine Intervention* was tagged 1994, and only its track DR (7 7 7 7 7 6 7 7 7 6 vs the 1994 CD's 10 9 10 10 9 9 9 9 10 8) gave it away. If the rip matches a louder reissue and an earlier pressing scores 2 or more DR higher, tell them before splitting, with catalog numbers. An earlier pressing can beat any processing (research report), it leaves room to go louder, and a source switch later means re-splitting. They choose.
 
 Start a short log at `work/<album>/notes.md`: the original numbers now, then every render's settings, measurements and A/B result. Later sessions can't see this conversation, but they can read the log.
 
@@ -82,7 +84,7 @@ Check the printout against rule 1. Then start the A/B page in the background (it
 uv run got abtest --ref "<album folder>/<track>.flac" "<render 1>" "<render 2>"
 ```
 
-Tell them: everything plays at the same loudness, the original is labelled, the rest are shuffled; listen by ear (keys 1-9, space to play), press **Pick this one** under their favorite, then **Reveal the files**. A pick can be undone and made again, and a pick after the reveal is allowed but logged as not blind. Don't ask them to retype the winner: read the server's `pick:` line, or the last row for that song and round in `work/<album>/abtest-picks.tsv` (an `undo` row there means no pick stands). When you report it, say whether it was blind. Stop the server when the round is done. Log the result.
+Tell them: everything plays at the same loudness, the original is labelled, the rest are shuffled; listen by ear (keys 1-9, space to play), press **Pick this one** under their favorite, then **Reveal the files**. A pick can be undone and made again, and a pick after the reveal is allowed but logged as not blind. Don't ask them to retype the winner: read the server's `pick:` line, or the last row for that song and round in `work/<album>/abtest-picks.tsv` (an `undo` row there means no pick stands). When you report it, say whether it was blind. Log the result, but leave the server running until they say they're done with the page: undo, reveal and re-picks all need it. Re-read the log's last row before you act on the pick.
 
 To let them choose which of the track's renders go in, leave the renders off: `uv run got abtest --ref "<album folder>/<track>.flac"` lists them in the page first.
 
