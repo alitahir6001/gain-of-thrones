@@ -1,29 +1,30 @@
 # Handoff — live state snapshot
 
 ## Last updated
-2026-11-21, session 5 of `.ai/`: the drum-peak cap went into the shipped `heavy-guitar` preset (PR #4). A side session added the in-page A/B pick and render chooser (PR #3). Hip hop research and a draft preset landed earlier the same day, from other sessions.
+2026-12-28, session 7 of `.ai/`: *Divine Intervention* (1994 master), album re-rendered with less limiting; export level decided, export not built.
 
 ## Current state
-`main` is at ecfeb53 (PR #4 merged) and `uv run pytest` passes 50 (no CI). `heavy-guitar` now ends its drum chain with `dsp.drum_peaks` (cap = min(drum TP - 5, raw stems LUFS + 10.77)), after three blind wins: Rigor Mortis 04 and 10, Freaks 05 (ADR 0017). `got abtest` records the person's pick on the server (`pick: slot X = <path>` on stdout, a row in `<work>/abtest-picks.tsv`); with no VERSION the person ticks which renders go in (ADR 0018).
+All 10 tracks are in `work/1994 - Divine Intervention/renders/album/` with `presets/v2a.py` at `--target -10.14` (0.93 LU under the CD) and pass skill rule 1; the louder first run (`-9.64`) is kept in `renders/album_-9.64/`. The user likes the drums, cymbals and snare, and wants the MP3s at CD loudness. Every number and pick is in the work folder's `notes.md`.
 
 ## Active task
-None. Session 5's list is finished:
-1. [x] Dip counter checked on Rigor Mortis 04: 38.9 / 21.2 -> 9.2 / 1.3 dips/min, same as its notes (agent)
-2. [x] Freaks v9 dips with and without the cap at the approved targets: only 05 has many (21.3 -> 9.8 >3 dB/min); "TP - 5" binds on all six, so 10.77 never acts there (agent)
-3. [x] Blind A/B on Freaks 05 (original, v9, v9+cap): v9+cap won (user)
-4. [x] Stage in `dsp.py` with rule and stage tests; preset change; ADR 0017; CLAUDE.md lesson; skill "dips" row; agent-tools entry; one commit each (agent)
-5. [x] Maintainer regression numbers updated with the user's OK: 03 at -10.8, GR max 3.4 -> 2.8 dB, active 20 -> 15%, on the work-folder stems (the prototype's stems are gone) (agent)
-6. [x] ADR 0018 for PR #3; ADR 0008's amendment paragraph now points to it (agent)
+Remaster *Divine Intervention*, following `.claude/skills/remaster-session/SKILL.md`. Owner: agent runs tools, user listens and decides.
+- Source: `~/Music/Slayer - Divine Intervention (1994) [FLAC] [16B-44.1kHz]/` (10 FLAC + cover.jpg), the confirmed 1994 master. `got album`, `split` and `abtest` need `--work "work/1994 - Divine Intervention"`.
+1. [x] Album run, then re-rendered quieter. The same command is resumable:
+   `uv run got album "<source>" --target -10.14 --preset "work/1994 - Divine Intervention/presets/v2a.py" --work "work/1994 - Divine Intervention"`
+2. [x] All 10 checked: within 0.03 LU of target, -1.30 dBTP, null 0, flat-tops 0. Limiter GR max 1.6-3.0 dB
+3. [x] Spot-check A/Bs: 10 Mind Control's quieter render won blind; the user is also testing `listening-test/cd-level/` (02, 03, 10) on a Zune and in the car
+4. [x] Loudness charts for all 10 in the work folder's `plots/album/`
+5. [~] MP3s at CD loudness made in the work folder's `export/mp3-cd-level/` (`export.encode` at +0.93 dB; worst TP +0.26 dBTP, 5 samples over full scale on the album). Waiting for the user's Zune/car verdict. `got export` can't do this level yet: it stops at -2 dBTP and never raises gain (agent + user)
 
 ## Open threads
-- Freaks `notes.md` has no session-5 entry: a worktree hook blocked writes to the main checkout's `work/`. The text is in `~/Library/Application Support/Claude/side-session-notes/local_be3d0cd6-d693-418f-93fd-7a1e18010d77/drum-cap-freaks.md`; paste it in.
-- Freaks album renders and MP3s are v9 without the cap. Only 05 was tested blind with it; offer to re-render and export the EP (at least 05) with v9 + `drum_peaks`. Rigor Mortis's album is already v12, which the shipped preset reproduces byte for byte (04 checked).
-- Rigor Mortis: Drive and the car still have the old stock MP3s (the user replaces them; see its `notes.md`).
-- Hip hop: draft preset registered (commits 6bbe63f, cc5f4ab). Per `docs/adding-a-genre.md` it still needs measuring and a blind A/B on a real track (inferred from the commit titles; check the research notes).
-- Leftovers: local branch `backup/serene-cap-pre-split` (old two-commit history, safe to delete); the prototype's v4 renders (584 MB) in a Claude scratch workspace. The user's call.
+- Loudness graph in the A/B page (ADR 0024): used by the user on 06, works. Not fixed: the reveal table makes the page 410 px wide on a 375 px phone; the README's `docs/images/ab-page.png` predates the graph.
+- Limiter trap: targets `tp_limit` can't reach land short under the requested name (-9/-8 both -> -9.83 on 02). Read the printed LUFS. The fix is in the backlog (`master-target-check`), not started.
+- Skill step 5's "render about 1 LU above the original" doesn't fit loud masters: 02 (-10.0) already passed 3 dB of limiting at -10.5 with v2a.
+- Proposed, not applied: `CLAUDE.md`, htdemucs_ft lesson, append: "One split uses about 3.3 of an M1 Max's 10 cores; two at once gave 1.7x the throughput."
+- Threads from 2026-11-21 (Freaks notes and cap re-render, Rigor Mortis MP3s, hip hop blind A/B, leftover branch/renders) are in `history.md`, session 6 entry; unverified since. ADRs run to 0024, so the next is 0025.
 
 ## Next recommended step
-Ask the user: re-render the Freaks EP with the cap, or start the hip hop blind A/B.
+Get the user's Zune/car verdict on the MP3s; then, with their OK, give `got export` a level setting.
 
 ## Out of scope
-Opus export; TRACKTOTAL merged into MP4's track field; re-splitting for byte-identity with the prototype (its stems are gone).
+Changing the limiter design, other separators (UVR5/RoFormer, MVSEP), gating "other", narrow notches, rebuilding the bass, palm-mute compression (parked in the backlog).

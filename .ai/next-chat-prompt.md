@@ -1,16 +1,7 @@
-Run /get-session-context, then read `docs/adding-a-genre.md` and `docs/research/heavy-metal-punk.md` (the model for a genre report).
+Run /get-session-context, then read `work/1994 - Divine Intervention/notes.md` and follow `.claude/skills/remaster-session/SKILL.md`.
 
-Two things this session, in this order:
+We're remastering Slayer's *Divine Intervention* (the 1994 master, in `~/Music/Slayer - Divine Intervention (1994) [FLAC] [16B-44.1kHz]/`). The sound is settled on track 02: `work/1994 - Divine Intervention/presets/v2a.py` at -10.5 LUFS, carried to the album as `--target -9.64`. Pass `--work "work/1994 - Divine Intervention"` to `got album`, `split` and `abtest`.
 
-1. Hip hop research and preset (main task). Follow `docs/adding-a-genre.md` step by step:
-   - Plan first (it touches 3+ files): what the report will cover and which sources, and ask me before any paid API or LLM call, with the expected cost.
-   - Write `docs/research/hip-hop.md` plus source notes in `docs/research/hip-hop/`, in the same shape as the heavy-metal-punk report: how hip hop is usually mixed and mastered (sourced numbers: loudness, low end, vocal level), remasters that were praised or panned and why, how well Demucs separates it (808s and sub bass, sampled loops that land in "other", vocal ad-libs), and a complaint-to-frequency/move table. Mark inferences as inferences.
-   - Draft `src/gain_of_thrones/presets/hip_hop.py` inside the separation envelope, register it, and run `uv run pytest`.
-   - Then stop and ask me for a track to measure and blind A/B. It doesn't ship unless I pick it.
+Pick up at the first unfinished step in `.ai/handoff.md`: finish or check the album run (read the printed LUFS, not the filename), then a blind A/B of 06 Circle Of Beliefs against the original, then the export in the formats I pick. Leave the A/B server running until I say I'm done with the page.
 
-2. If time remains, the open threads in `.ai/handoff.md`, my pick:
-   - 05 Worms of the Earth: blind A/B at a lower target (it costs 5.5 dB of limiting, 77% of the time, at -9.3 LUFS).
-   - The `got abtest` gotcha (killed at turn end when run from Bash in the background) and the -21.7 dB regression residual: propose the wording, I decide whether it goes into the skill or CLAUDE.md.
-   - Leftover files (prototype v4 renders, Trash): list them with sizes; I'll decide.
-
-Don't start a second task before the first is done or I say so.
+Don't commit anything until I say so.

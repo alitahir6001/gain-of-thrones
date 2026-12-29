@@ -33,8 +33,8 @@ def test_level_match_only_turns_down():
 SR = 44100
 
 
-def tone(path, db, freq=440):
-    t = np.arange(SR) / SR
+def tone(path, db, freq=440, secs=1):
+    t = np.arange(SR * secs) / SR
     sf.write(path, np.stack([np.sin(2 * np.pi * freq * t)] * 2, 1) * 10 ** (db / 20), SR, subtype="PCM_24")
     return path
 
@@ -99,6 +99,19 @@ def test_page_hides_file_names_until_reveal(album, server):
     code, s = post(url + "/reveal")
     assert code == 200 and {x["file"] for x in s["round"]["slots"][1:]} == {v.name for v in versions[:2]}
     assert versions[0].name in get(url + "/").decode()  # after reveal a reload shows them
+
+
+def test_curves_are_level_matched(tmp_path):
+    files = [tone(tmp_path / f"{db}.wav", db, secs=6) for db in (-20, -12, -10)]
+    slots = Library.for_ref(files[0], files[1:], work=tmp_path).state(0)["round"]["slots"]
+    assert all(min(s["curve"]["t"]) >= 3 for s in slots)
+    assert np.ptp([np.mean(s["curve"]["s"]) for s in slots]) <= 0.1  # an 8-10 dB difference must not show
+
+
+def test_a_file_under_3_s_has_no_curve(album):
+    ref, versions, work = album
+    slots = Library.for_ref(ref, versions[:1], work=work).state(0)["round"]["slots"]
+    assert [s["curve"] for s in slots] == [{"t": [], "s": []}] * 2
 
 
 def rows(work):
