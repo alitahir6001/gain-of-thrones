@@ -11,11 +11,12 @@ import shutil
 import threading
 import time
 import webbrowser
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pyloudnorm as pyln
 
-from .. import io
+from .. import io, measure, plot
 
 TEMPLATE = Path(__file__).with_name("ab_blind_template.html")
 MAX_VERSIONS = 6  # renders per round, plus the reference: each decodes to ~110 MB in the browser
@@ -107,7 +108,7 @@ class Library:
         self.log = Path(work) / LOG_NAME
         self.rng = rng
         self.lock = threading.Lock()
-        self.lufs = {}
+        self.measured = {}
         self.rounds = 0
         self.run = time.strftime("%Y%m%dT%H%M%S")  # with the round number, names a round uniquely across restarts
 
@@ -125,16 +126,18 @@ class Library:
         return self.songs[i]
 
     def measure(self, p):
-        if p not in self.lufs:
+        """(integrated LUFS, short-term curve as (times, LUFS)); the curve is empty under 3 s."""
+        if p not in self.measured:
             x, sr = io.decode(p)
-            self.lufs[p] = pyln.Meter(sr).integrated_loudness(x)
-        return self.lufs[p]
+            self.measured[p] = pyln.Meter(sr).integrated_loudness(x), plot.curve(measure.ebur128(p)["frames"])
+        return self.measured[p]
 
     def start(self, song, versions):
         if not 1 <= len(versions) <= MAX_VERSIONS:
             raise RoundError(400, f"choose 1 to {MAX_VERSIONS} renders, not {len(versions)}")
         files = [song.refs[song.ref_kind], *versions]
-        lufs = [self.measure(p) for p in files]
+        with ThreadPoolExecutor(3) as ex:
+            lufs, curves = zip(*ex.map(self.measure, files))
         gains = match_gains(lufs)
         blind = list(range(1, len(files)))
         self.rng.shuffle(blind)
@@ -142,7 +145,7 @@ class Library:
         song.round = {"id": self.rounds, "files": files, "order": [0, *blind],  # slot k plays files[order[k]]
                       "names": ["Album" if song.ref_kind == "album" else "Original",
                                 *(chr(64 + k) for k in range(1, len(files)))],
-                      "lufs": lufs, "gains": gains, "picked": None, "pick_blind": None, "revealed": False}
+                      "lufs": lufs, "gains": gains, "curves": curves, "picked": None, "pick_blind": None, "revealed": False}
         print(f"round {self.rounds}, {song.track}:")
         for i, (p, l, g) in enumerate(zip(files, lufs, gains)):  # by index: a version may be the reference's file
             print(f"  {p.name}: {l:.2f} LUFS, plays at {g:+.2f} dB{' (reference)' if i == 0 else ''}")
@@ -229,6 +232,9 @@ class Library:
                     "id": r["id"], "picked": r["picked"], "blind": r["pick_blind"], "revealed": r["revealed"],
                     "slots": [{"name": r["names"][k], "url": f"/audio/{i}/{k}?r={r['id']}",
                                "lufs": round(r["lufs"][f], 2), "gain_db": round(r["gains"][f], 2),
+                               # level-matched: the real heights would show which render is which
+                               "curve": {"t": r["curves"][f][0].round(1).tolist(),
+                                         "s": (r["curves"][f][1] + r["gains"][f]).round(1).tolist()},
                                **({"file": r["files"][f].name} if r["revealed"] else {})}
                               for k, f in enumerate(r["order"])]}
             return s
