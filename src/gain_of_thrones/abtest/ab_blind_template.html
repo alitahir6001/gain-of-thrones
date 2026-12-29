@@ -219,6 +219,13 @@ td .star { color: var(--oxblood); font: 700 11px/1 var(--mono); letter-spacing: 
   .transport .primary { min-width: 96px; padding: 10px 16px; }
   .transport button:not(.primary) .txt { display: none; }
 }
+/* Loudness graph: chart paper, same colors as got plot */
+.chart { margin: 0 0 16px; }
+.chart svg { display: block; width: 100%; height: 190px; cursor: pointer; font: 11px var(--mono); touch-action: manipulation; }
+.chart .key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 8px 0 0; font: 12px/1.4 var(--mono); }
+.chart .key span { overflow-wrap: anywhere; }
+.chart .key i { display: inline-block; width: 22px; height: 10px; margin-right: 8px; border-radius: 2px; border: solid #f2e2bf; border-width: 4px 3px; }
+.chart .note { margin: 6px 0 0; }
 @media (prefers-reduced-motion: reduce) { button { transition: none; } }
 </style></head>
 <body>
@@ -259,6 +266,11 @@ td .star { color: var(--oxblood); font: 700 11px/1 var(--mono); letter-spacing: 
 
   <section class="card round" aria-labelledby="h-transport">
     <div class="card-head"><h2 id="h-transport">Playback</h2></div>
+    <div class="chart" id="chart" hidden>
+      <svg id="chartSvg" role="img" aria-label="Short-term loudness over time"></svg>
+      <div class="key" id="chartKey"></div>
+      <p class="note" id="chartNote"></p>
+    </div>
     <div class="timeline">
       <div class="track" id="track" role="slider" tabindex="0" aria-label="Position" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
         <div class="rail"></div><div class="band" id="band"></div><div class="fill" id="fill"></div><div class="knob" id="knob"></div>
@@ -316,7 +328,7 @@ td .star { color: var(--oxblood); font: 700 11px/1 var(--mono); letter-spacing: 
 <script>
 // Filled by got abtest: {index (this song), song, songs: [{name, status: none|open|picked}], chooser (true: renders are
 // chosen in the page), renders: [names, before a round only], refs: {cd, album?: file names, before a round only},
-// ref (the reference kind of the next or current round), max, round: null or {id, picked, revealed, slots: [{name, url, lufs, gain_db, file (only once revealed)}]}}. The server shuffled the slots; slot 0 is the
+// ref (the reference kind of the next or current round), max, round: null or {id, picked, revealed, slots: [{name, url, lufs, gain_db, curve: {t, s: level-matched short-term LUFS}, file (only once revealed)}]}}. The server shuffled the slots; slot 0 is the
 // reference. gain_db is always <= 0 (level-matched down, never up).
 // Must be served over http (fetch fails on file://). Don't name an element "status": it clashes with window.status.
 const STATE = __STATE__;
@@ -420,7 +432,46 @@ function listen(k) {
     $("v" + j).classList.toggle("on", j === k);
   });
   $("now").innerHTML = `Now hearing <b>${SLOTS[k].name}</b>`;
+  drawChart();
 }
+
+// Loudness graph: the reference and the version you hear. Level-matched until Reveal, then the real levels.
+const CH = { h: 190, l: 38, r: 8, t: 8, b: 22 };
+let chartX = null;  // seconds -> px, null while there is no graph
+function drawChart() {
+  if (!dur || !SLOTS.some(v => v.curve.t.length)) return;
+  $("chart").hidden = false;
+  const real = R.revealed, vals = v => real ? v.curve.s.map(x => x - v.gain_db) : v.curve.s;
+  const all = SLOTS.flatMap(vals), max = all.reduce((a, b) => Math.max(a, b)), min = all.reduce((a, b) => Math.min(a, b));
+  const hi = Math.ceil((max + .5) / 3) * 3, lo = Math.max(Math.min(Math.floor((min - .5) / 3) * 3, hi - 6), hi - 30);  // all versions, so switching never moves the axis
+  const W = $("chartSvg").clientWidth, x1 = W - CH.r, y1 = CH.h - CH.b;
+  const X = t => CH.l + (x1 - CH.l) * t / dur, Y = v => y1 - (y1 - CH.t) * (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo);
+  chartX = X;
+  let g = `<rect x="${CH.l}" y="${CH.t}" width="${x1 - CH.l}" height="${y1 - CH.t}" rx="3" fill="#f2e2bf"/><rect id="chartLoop" y="${CH.t}" height="${y1 - CH.t}" fill="#e8862a"/>`;
+  for (let v = lo; v <= hi; v += hi - lo > 15 ? 6 : 3)
+    g += `<path d="M${CH.l} ${Y(v)}H${x1}" stroke="#8a3b24" stroke-opacity=".35"/><text x="${CH.l - 6}" y="${Y(v) + 4}" text-anchor="end" fill="#d4ab5f">${String(v).replace("-", "−")}</text>`;
+  const step = [5, 10, 15, 30, 60, 120, 300].find(s => dur / s <= W / 70) || 600;
+  for (let t = 0; t <= dur; t += step)
+    g += `<path d="M${X(t)} ${CH.t}V${y1}" stroke="#8a3b24" stroke-opacity=".2"/><text x="${X(t)}" y="${CH.h - 6}" text-anchor="middle" fill="#d4ab5f">${fmt(t)}</text>`;
+  const drawn = (cur ? [0, cur] : [0]).map(k => ({ v: SLOTS[k], color: k ? "#a3392a" : "#3b2414" }));
+  drawn.forEach(({ v, color }) => {
+    const s = vals(v);
+    g += `<polyline points="${v.curve.t.map((t, i) => `${X(t).toFixed(1)},${Y(s[i]).toFixed(1)}`).join(" ")}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round"/>`;
+    if (real) g += `<path d="M${CH.l} ${Y(v.lufs)}H${x1}" stroke="${color}" stroke-width="1.2" stroke-dasharray="7 6"/>`;
+  });
+  $("chartSvg").innerHTML = g + `<path id="chartHead" d="M0 ${CH.t}V${y1}" stroke="#2b1405" stroke-width="2"/>`;
+  $("chartKey").replaceChildren(...drawn.map(({ v, color }) => {
+    const el = document.createElement("span"), sw = document.createElement("i");
+    sw.style.background = color;
+    el.append(sw, real ? `${v.name}: ${v.lufs.toFixed(1).replace("-", "−")} LUFS, ${v.file}` : v.name);
+    return el;
+  }));
+  $("chartNote").textContent = real ? "Real levels, as rendered; dashed lines are the averages. Click the graph to jump there."
+    : "Loudness over time (LUFS), level-matched: the real levels show after the reveal. Click the graph to jump there.";
+  paint(now());
+}
+$("chartSvg").onclick = e => { const l = chartX(0); seek((e.clientX - $("chartSvg").getBoundingClientRect().left - l) / (chartX(1) - l)); };
+addEventListener("resize", () => { if (chartX) drawChart(); });
 
 // The pick goes to the server first; it refuses a second pick until the first is undone.
 function choosePick(k) {
@@ -528,14 +579,22 @@ function showReveal() {
   $("reveal").innerHTML = `<table><thead><tr><th>Slot</th><th>File</th><th class="num">As rendered</th><th class="num">Played at</th></tr></thead><tbody>${rows}</tbody></table>`;
   $("reveal").querySelectorAll("td.file").forEach((td, k) => td.textContent = SLOTS[k].file);
   $("bReveal").disabled = true;
+  drawChart();
 }
 
 function paint(p) {
   const f = dur ? p / dur : 0;
   $("fill").style.width = $("knob").style.left = (100 * f) + "%";
+  if (chartX) $("chartHead").setAttribute("transform", `translate(${chartX(p)})`);
   $("tcur").textContent = fmt(p); track.setAttribute("aria-valuenow", Math.floor(p));
 }
+function paintLoop() {
+  const on = loopA !== null && loopB !== null, r = $("chartLoop");
+  r.setAttribute("x", on ? chartX(loopA) : 0); r.setAttribute("width", on ? chartX(loopB) - chartX(loopA) : 0);
+  r.setAttribute("fill-opacity", looping ? ".35" : ".15");
+}
 function frame() {
+  if (chartX) paintLoop();
   if (playing && !looping && now() >= dur) { stop(); off = 0; }
   if (!dragging) paint(now());
   const band = $("band");
